@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>魔法氣泡場地</title>
+<meta name="robots" content="noindex">
+<style>
+html,body{margin:0;padding:0;height:100%;background:transparent;overflow:hidden}
+a{display:block;height:100%}
+a>svg{display:block;width:100%;height:100%}
+p{margin:8px;font:14px system-ui,sans-serif;color:#b00}
+</style>
+</head>
+<body>
+<a id="lnk" target="_blank" rel="noopener" title="在 Puyo Nexus 模擬器開啟這個場地"></a>
+<script src="puyo.js"></script>
+<script>
+{
+  const r = Puyo.parseFieldQuery(location.search);
+  const a = document.getElementById("lnk");
+  if (!r) {
+    a.outerHTML = "<p>場地網址有誤</p>";
+  } else {
+    a.href = Puyo.puyoNexusUrl(r.field);
+    const s = Puyo.render(r.field, r.opts);
+    a.innerHTML = s.markup.replace("<svg ", '<svg preserveAspectRatio="xMidYMid meet" ');
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>魔法氣泡場地嵌入產生器</title>
+<meta name="claude:search" content="魔法氣泡（Puyo）盤面編輯器：點選氣泡種類，在木框綠底的盤面上點格子排出場地，也能放半透明的「想像完成型」氣泡。產生一個網址貼進 Wix 的 Embed HTML，點圖會開啟 Puyo Nexus 連鎖模擬器的同一個盤面。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 親切、實用，像遊戲社團的小工具
+   IDEA: 桌上的木框盤面，旁邊放一排氣泡顏料
+   PICTURE: 可以直接點的大盤面，就是嵌入後的樣子
+   COLOUR and TYPE: 木頭棕、場地深綠、氣泡紅做重點；標題用圓體
+   LAYOUT: 木色標題帶；左邊調色盤＋盤面，右邊外觀與網址 */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f5f2ec,#17140f);--ink:light-dark(#201b14,#f1ebe1);--mute:light-dark(#6b6052,#b3a898);
+ --panel:light-dark(#fff,#221d17);--line:light-dark(#e0d8cc,#3a3127);
+ --wood:#9a6534;--wood2:#6e4420;--red:#e0353b;--focus:#2f6fd6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,40px) max(4vw,14px)}
+header{background:linear-gradient(180deg,#a8703b,#875424);color:#fff8ee;border-bottom:6px solid var(--wood2)}
+h1{font:800 clamp(28px,4.6vw,44px)/1.1 "M PLUS Rounded 1c",system-ui,sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;max-width:66ch;opacity:.92}
+main{max-width:1180px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+h2{font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-serif;margin:0 0 10px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.step p,.hint{margin:0 0 8px;color:var(--mute);font-size:15px}
+label{display:block;font-weight:600;margin:10px 0 6px}
+textarea,input[type=number],input[type=url],input[type=text],select{font:16px/1.4 system-ui,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea,input[type=url],input[type=text]{width:100%;font-family:ui-monospace,Consolas,monospace}
+textarea{min-height:84px;resize:vertical}
+input[type=number]{width:100px}select{min-height:44px;width:min(100%,340px)}
+:is(textarea,input,select,button,a,summary):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500;margin:0;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--wood)}
+.msg{min-height:1.5em;margin-top:6px;font-size:15px}.err{color:var(--red);font-weight:600}.ok{color:light-dark(#2d7a3a,#7fd08c)}
+button{font:700 15px/1 system-ui,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);cursor:pointer}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+/* 調色盤 */
+.pal{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.pal button{width:46px;height:46px;min-height:0;padding:0;border-radius:10px;display:grid;place-items:center;position:relative;background:var(--bg)}
+.pal button[aria-pressed=true]{border:3px solid var(--focus);background:light-dark(#e6eefc,#1c2a44)}
+.pal .dot{width:30px;height:30px;border-radius:50%;display:block}
+.pal svg{position:absolute;inset:7px;width:32px;height:32px}
+.pal .ghost .dot,.pal .ghost svg{opacity:.45}
+.pal .ghost{border-style:dashed}
+.pal .sep{flex-basis:100%;height:0}
+.pal small{font-size:13px;color:var(--mute);align-self:center;margin-right:4px}
+/* 盤面 */
+.boardWrap{display:grid;justify-items:center;gap:10px;padding:18px;border-radius:16px;border:1px solid var(--line);
+ background:repeating-conic-gradient(light-dark(#e9e4da,#2a241d) 0 25%,transparent 0 50%) 0 0/22px 22px,var(--panel)}
+#board{width:min(100%,340px);touch-action:none;cursor:crosshair;user-select:none}
+#board>svg{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.25))}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.out{display:flex;gap:8px;align-items:stretch}
+.out input{flex:1}
+.links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:15px}
+.links a{color:inherit}
+ol{margin:4px 0 0;padding-inline-start:1.4em}ol li{margin:4px 0}
+kbd{font:600 14px system-ui,sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+summary{cursor:pointer;font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-serif;min-height:32px}
+.size{font-weight:700;white-space:nowrap}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}#board{width:min(100%,300px)}}
+@media(prefers-reduced-motion:no-preference){.pal button{transition:transform .12s}.pal button:active{transform:scale(.92)}}
+</style>
+</head>
+<body>
+<header class="band">
+ <h1>魔法氣泡場地嵌入產生器</h1>
+ <p>選好氣泡，直接在盤面上點格子排出場地，也可以放半透明的「想像完成型」氣泡。排好後複製網址，貼到 Wix 的「Embed HTML」。讀者點圖時，會在 Puyo Nexus 模擬器開啟同一個盤面，半透明的氣泡會變成實際的氣泡。</p>
+</header>
+<main class="band">
+ <div class="grid">
+  <section aria-label="編輯盤面">
+   <div class="step">
+    <h2>1. 排出盤面</h2>
+    <div class="pal" id="pal" role="toolbar" aria-label="氣泡種類"></div>
+    <p class="hint">按住拖曳可以連續塗；按右鍵是消除。虛線框的是半透明氣泡。第 13 列（最上面較暗的那列）在編輯時一定會顯示。</p>
+   </div>
+   <div class="boardWrap">
+    <div id="board" aria-label="盤面，點格子放氣泡"></div>
+    <div class="tools">
+     <button id="undo" type="button">↶ 復原</button>
+     <button id="redo" type="button">↷ 重做</button>
+     <button id="clearGhost" type="button">清除半透明</button>
+     <button id="clearAll" type="button">全部清除</button>
+    </div>
+    <div class="msg" id="stat" role="status"></div>
+   </div>
+  </section>
+  <section aria-label="設定與輸出">
+   <div class="step">
+    <h2>2. 外觀</h2>
+    <label for="optSkin">氣泡造型</label>
+    <select id="optSkin"></select>
+    <div id="customBox" hidden>
+     <label for="optUrl">圖檔網址</label>
+     <input type="url" id="optUrl" placeholder="https://…/aqua.png" spellcheck="false" autocomplete="off">
+     <p class="hint">排列方式要跟 Puyo Nexus 的造型圖一樣（橫 16 格、直 11 格，每格大小不限）。</p>
+    </div>
+    <p class="hint" id="skinFile"></p>
+    <div class="row">
+     <label class="chk"><input type="checkbox" id="optFrame" checked> 木框</label>
+     <label class="chk"><input type="checkbox" id="optRow13" checked> 顯示第 13 列</label>
+     <label class="chk"><input type="checkbox" id="optLink" checked> 連成一串</label>
+    </div>
+   </div>
+   <div class="step">
+    <h2>3. 複製網址，貼到 Wix</h2>
+    <div class="out"><input type="text" id="url" readonly aria-label="嵌入用網址"><button id="copy" type="button" class="main">複製</button></div>
+    <div class="msg" id="copied" role="status"></div>
+    <p class="hint" id="localNote" hidden>你現在開的是本機版本。上面的網址已經是 GitHub Pages 的正式網址，但要等最新版本推上 GitHub 之後才會生效；「預覽嵌入的樣子」則會用本機的檔案。</p>
+    <label for="optW">在 Wix 上的寬度（px）</label>
+    <div class="row"><input type="number" id="optW" min="60" max="600" step="5" value="160"><span>Wix 元件請設成 <span class="size" id="sz"></span></span></div>
+    <div class="links"><a id="openField" target="_blank" rel="noopener">預覽嵌入的樣子 ↗</a><a id="openSim" target="_blank" rel="noopener">在 Puyo Nexus 開啟 ↗</a></div>
+    <ol>
+     <li>Wix 左側 <kbd>＋ 新增元素</kbd> → <kbd>嵌入程式碼</kbd> → <kbd>嵌入 HTML</kbd>。</li>
+     <li>按 <kbd>輸入程式碼</kbd>，選 <b>網站網址</b>（Website address），貼上網址 → <kbd>更新</kbd>。</li>
+     <li>把元件大小調成上面寫的寬 × 高。</li>
+    </ol>
+   </div>
+   <details class="step" id="impBox">
+    <summary>從 Puyo Nexus 或舊網址匯入</summary>
+    <p>可以貼上 Puyo Nexus 的 Wiki 碼、<code>?chain=…</code> 長網址，或本工具產生過的網址（要修改已經放在 Wix 上的圖時很方便）。</p>
+    <textarea id="imp" spellcheck="false" autocomplete="off" aria-label="要匯入的內容"></textarea>
+    <div class="row" style="margin-top:8px"><button id="doImp" type="button" class="main">匯入</button></div>
+    <div class="msg" id="impMsg" role="status"></div>
+   </details>
+  </section>
+ </div>
+</main>
+<script src="puyo.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const P = Puyo, C = P.CELL;
+const DOT = {1:"#e3262d",2:"#35b843",3:"#2f6fe0",4:"#f2c21c",5:"#9b45d1",6:"#c3cad2",7:"#fff3c4",8:"#ffb02e",9:"#6b7480",10:"#9aa3ad",11:"#8a5a2b"};
+const SPRITE = {6:[0,5],7:[0,6],8:[0,7],9:[0,8],10:[1,8],11:[2,8]};
+const TOOLS = [
+ {id:"erase", label:"消除"},
+ ...[1,2,3,4,5].map(k => ({id:"m"+k, v:k, label:P.NAMES[k]})),
+ ...[6,7,8,9,10,11].map(k => ({id:"m"+k, v:k, label:P.NAMES[k]})),
+ {sep:true, text:"半透明："},
+ ...[1,2,3,4,5].map(k => ({id:"g"+k, v:k, ghost:true, label:"半透明" + P.NAMES[k]}))
+];
+
+let field = P.makeField(), tool = "m1", undo = [], redo = [];
+let opts = {skin:null, skinurl:null};
+
+/* ---------- 選單 ---------- */
+$("optSkin").innerHTML =
+ `<option value="">網站預設（目前是 ${P.DEFAULTS.skin}）</option><optgroup label="Puyo Nexus 造型（依模擬器選單順序）">` +
+ P.SKINS.map((id,i) => `<option value="${id}">${i+1}. ${id}${P.ANIMATED.has(id) ? "（動畫造型，只顯示第一格）" : ""}</option>`).join("") +
+ `</optgroup><optgroup label="其他"><option value="custom">自訂圖檔網址…</option><option value="own">自繪簡易版（不用外部圖）</option></optgroup>`;
+
+function readOpts(){
+ const v = $("optSkin").value;
+ const o = {skin: v && v !== "custom" ? v : null, skinurl: null};
+ if (v === "custom") o.skinurl = P.cleanUrl($("optUrl").value);
+ if (!$("optFrame").checked) o.frame = false;
+ if (!$("optRow13").checked) o.row13 = false;
+ if (!$("optLink").checked) o.link = false;
+ return o;
+}
+function writeOpts(o){
+ $("optSkin").value = o.skinurl ? "custom" : (o.skin || "");
+ if (o.skinurl) $("optUrl").value = o.skinurl;
+ $("optFrame").checked = o.frame !== false;
+ $("optRow13").checked = o.row13 !== false;
+ $("optLink").checked = o.link !== false;
+}
+
+/* ---------- 調色盤 ---------- */
+function drawPalette(){
+ const r = P.resolve(opts), src = r.src;
+ $("pal").innerHTML = TOOLS.map(t => {
+  if (t.sep) return `<span class="sep"></span><small>${t.text}</small>`;
+  let icon = "";
+  if (t.id === "erase") icon = `<span aria-hidden="true" style="font-size:22px">✕</span>`;
+  else {
+   icon = `<span class="dot" style="background:${DOT[t.v]}"></span>`;
+   if (src){ const [sx,sy] = SPRITE[t.v] || [0,t.v-1]; icon += `<svg viewBox="${sx*C} ${sy*C} 32 32" aria-hidden="true"><image href="${src.replace(/"/g,"&quot;")}" width="512" height="352" preserveAspectRatio="none"/></svg>`; }
+  }
+  return `<button type="button" class="${t.ghost ? "ghost" : ""}" data-t="${t.id}" aria-pressed="${t.id === tool}" title="${t.label}" aria-label="${t.label}">${icon}</button>`;
+ }).join("");
+}
+$("pal").addEventListener("click", e => {
+ const b = e.target.closest("button[data-t]"); if (!b) return;
+ tool = b.dataset.t;
+ for (const x of $("pal").querySelectorAll("button")) x.setAttribute("aria-pressed", x.dataset.t === tool);
+});
+
+/* ---------- 盤面編輯 ---------- */
+const editOpts = () => Object.assign({}, opts, {row13: true});
+function drawBoard(){ $("board").innerHTML = P.render(field, editOpts()).markup; }
+
+function cellAt(e){
+ const svg = $("board").firstElementChild; if (!svg) return null;
+ const g = P.geometry(field, P.resolve(editOpts()));
+ const rc = svg.getBoundingClientRect(), k = g.W / rc.width;
+ const x = Math.floor(((e.clientX - rc.left) * k - g.b) / C), y = Math.floor(((e.clientY - rc.top) * k - g.b) / C) + g.skip;
+ return x >= 0 && x < field.w && y >= 0 && y < g.rows ? [x,y] : null;
+}
+function apply(x, y, t){
+ const before = field.main[y][x] + "," + field.ghost[y][x];
+ if (t === "erase"){ field.main[y][x] = 0; field.ghost[y][x] = 0; }
+ else if (t[0] === "g"){ field.main[y][x] = 0; field.ghost[y][x] = +t.slice(1); }
+ else { field.main[y][x] = +t.slice(1); field.ghost[y][x] = 0; }
+ return before !== field.main[y][x] + "," + field.ghost[y][x];
+}
+const snap = () => JSON.stringify({w:field.w,h:field.h,hr:field.hr,main:field.main,ghost:field.ghost});
+function pushUndo(){ undo.push(snap()); if (undo.length > 200) undo.shift(); redo = []; }
+function restore(s){ field = JSON.parse(s); update(); }
+
+let painting = null;
+$("board").addEventListener("contextmenu", e => e.preventDefault());
+$("board").addEventListener("pointerdown", e => {
+ const c = cellAt(e); if (!c) return;
+ e.preventDefault();
+ $("board").setPointerCapture(e.pointerId);
+ const t = e.button === 2 ? "erase" : tool;
+ const s = snap();
+ painting = {t, last: c.join(), changed: false, s};
+ if (apply(c[0], c[1], t)){ painting.changed = true; drawBoard(); }
+});
+$("board").addEventListener("pointermove", e => {
+ if (!painting) return;
+ const c = cellAt(e); if (!c || c.join() === painting.last) return;
+ // 滑太快時補上中間經過的格子
+ const [x0,y0] = painting.last.split(",").map(Number), n = Math.max(Math.abs(c[0]-x0), Math.abs(c[1]-y0));
+ let changed = false;
+ for (let i = 1; i <= n; i++){
+  const x = Math.round(x0 + (c[0]-x0) * i / n), y = Math.round(y0 + (c[1]-y0) * i / n);
+  if (apply(x, y, painting.t)) changed = true;
+ }
+ painting.last = c.join();
+ if (changed){ painting.changed = true; drawBoard(); }
+});
+function endPaint(){
+ if (!painting) return;
+ if (painting.changed){ undo.push(painting.s); if (undo.length > 200) undo.shift(); redo = []; update(); }
+ painting = null;
+}
+$("board").addEventListener("pointerup", endPaint);
+$("board").addEventListener("pointercancel", endPaint);
+
+$("undo").addEventListener("click", () => { if (undo.length){ redo.push(snap()); restore(undo.pop()); } });
+$("redo").addEventListener("click", () => { if (redo.length){ undo.push(snap()); restore(redo.pop()); } });
+$("clearAll").addEventListener("click", () => { if (!P.count(field.main) && !P.count(field.ghost)) return; pushUndo(); field = P.makeField(field.w, field.h, field.hr); update(); });
+$("clearGhost").addEventListener("click", () => { if (!P.count(field.ghost)) return; pushUndo(); field.ghost = field.ghost.map(r => r.map(() => 0)); update(); });
+document.addEventListener("keydown", e => {
+ if (!(e.ctrlKey || e.metaKey) || e.target.matches("input,textarea")) return;
+ const k = e.key.toLowerCase();
+ if (k === "z" && !e.shiftKey){ e.preventDefault(); $("undo").click(); }
+ else if (k === "y" || (k === "z" && e.shiftKey)){ e.preventDefault(); $("redo").click(); }
+});
+
+/* ---------- 輸出 ---------- */
+// 嵌入用網址一律指向 GitHub Pages 上的正式網址；「預覽」連結則用目前這份檔案旁的 field.html
+const SITE = "https://aclivtak.github.io/puyo-embed/";
+const online = location.href.startsWith(SITE);
+function fieldUrl(){ return SITE + "field.html?" + P.fieldQuery(field, opts); }
+function previewUrl(){ return /^https?:$/.test(location.protocol) ? new URL("field.html?" + P.fieldQuery(field, opts), location.href).href : fieldUrl(); }
+
+function update(){
+ drawBoard();
+ const nm = P.count(field.main), ng = P.count(field.ghost);
+ $("stat").textContent = `${field.w}×${field.h} 盤面：氣泡 ${nm} 顆` + (ng ? `，半透明 ${ng} 顆` : "");
+ $("undo").disabled = !undo.length; $("redo").disabled = !redo.length;
+ const v = $("optSkin").value;
+ $("customBox").hidden = v !== "custom";
+ const r = P.resolve(opts);
+ $("skinFile").innerHTML = r.src && v !== "custom" ? `目前使用的圖檔：<a href="${r.src}" target="_blank" rel="noopener">${r.skin}.png ↗</a>` : "";
+ const bad = v === "custom" && !opts.skinurl;
+ const u = bad ? "" : fieldUrl();
+ $("url").value = u;
+ $("copied").className = "msg" + (bad ? " err" : "");
+ $("copied").textContent = bad ? ($("optUrl").value.trim() ? "圖檔網址要以 https:// 開頭，而且不能有空格或引號。" : "請貼上自訂圖檔的網址。") : "";
+ $("copy").disabled = bad;
+ $("openField").href = bad ? "#" : previewUrl();
+ $("openSim").href = P.puyoNexusUrl(field);
+ const g = P.geometry(field, P.resolve(opts)), w = Math.max(60, +$("optW").value || 160);
+ $("sz").textContent = `${w} × ${Math.round(w * g.H / g.W)}`;
+ try { localStorage.setItem("puyoEditor", JSON.stringify({q: P.fieldQuery(field, opts), w: $("optW").value, url: $("optUrl").value})); } catch(e) {}
+}
+
+function onOpts(){ opts = readOpts(); drawPalette(); update(); }
+for (const id of ["optSkin","optFrame","optRow13","optLink"]) $(id).addEventListener("change", onOpts);
+$("optUrl").addEventListener("input", onOpts);
+$("optW").addEventListener("input", update);
+
+$("copy").addEventListener("click", async () => {
+ const u = $("url").value; if (!u) return;
+ try { await navigator.clipboard.writeText(u); $("copied").className = "msg ok"; $("copied").textContent = "已複製！"; }
+ catch(e){ $("url").select(); $("copied").className = "msg ok"; $("copied").textContent = "已選取，請按 Ctrl+C 複製"; }
+ setTimeout(() => { if ($("copied").classList.contains("ok")) $("copied").textContent = ""; }, 2500);
+});
+
+/* ---------- 匯入 ---------- */
+$("doImp").addEventListener("click", () => {
+ const r = P.parseAny($("imp").value), m = $("impMsg");
+ if (!r.field){
+  m.className = "msg err";
+  m.textContent = r.imageLink ? "這是圖片（GIF/PNG）連結，讀不到盤面。模擬器 Wiki 欄位旁的複製按鈕有 bug，會複製到 GIF 連結：請點進 Wiki 欄位，按 Ctrl+A 再按 Ctrl+C。"
+   : r.short ? "短網址讀不到盤面內容，請改貼 Share 分頁的 Wiki 碼，或還沒變成短網址前的長網址。"
+   : $("imp").value.trim() ? "看不懂這段內容。請貼 Wiki 碼（<puyochain>…</puyochain>）、?chain=… 長網址，或本工具產生的網址。" : "請先貼上要匯入的內容。";
+  return;
+ }
+ pushUndo();
+ field = r.field;
+ if (r.opts){ writeOpts(r.opts); opts = readOpts(); drawPalette(); }
+ m.className = "msg ok";
+ m.textContent = `已匯入（氣泡 ${P.count(field.main)} 顆${P.count(field.ghost) ? `、半透明 ${P.count(field.ghost)} 顆` : ""}）。可以按「復原」回到匯入前。`;
+ update();
+});
+
+/* ---------- 開始 ---------- */
+$("localNote").hidden = online;
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem("puyoEditor") || "null"); } catch(e) {}
+if (saved && saved.q){
+ const r = P.parseFieldQuery(saved.q);
+ if (r){ field = r.field; writeOpts(r.opts); }
+ if (saved.w) $("optW").value = saved.w;
+ if (saved.url) $("optUrl").value = saved.url;
+} else {
+ const r = P.parseAny("<puyochain>6046756544656556775546756</puyochain>");
+ if (r.field) field = r.field;
+ field.ghost[8][0] = 5; field.ghost[8][1] = 5; field.ghost[7][0] = 5; // 範例：半透明紫色
+}
+opts = readOpts();
+drawPalette();
+update();
+}
+</script>
+</body>
+</html>
