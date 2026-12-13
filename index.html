@@ -55,7 +55,7 @@ button:disabled{opacity:.45;cursor:default}
 /* 盤面 */
 .boardWrap{display:grid;justify-items:center;gap:10px;padding:18px;border-radius:16px;border:1px solid var(--line);
  background:repeating-conic-gradient(light-dark(#e9e4da,#2a241d) 0 25%,transparent 0 50%) 0 0/22px 22px,var(--panel)}
-#board{width:min(100%,340px);touch-action:none;cursor:crosshair;user-select:none}
+#board{width:min(100%,440px);touch-action:none;cursor:crosshair;user-select:none}
 #board>svg{display:block;width:100%;height:auto;filter:drop-shadow(0 8px 14px rgba(0,0,0,.25))}
 .tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .out{display:flex;gap:8px;align-items:stretch}
@@ -66,7 +66,7 @@ ol{margin:4px 0 0;padding-inline-start:1.4em}ol li{margin:4px 0}
 kbd{font:600 14px system-ui,sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
 summary{cursor:pointer;font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-serif;min-height:32px}
 .size{font-weight:700;white-space:nowrap}
-@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}#board{width:min(100%,300px)}}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}#board{width:min(100%,380px)}}
 @media(prefers-reduced-motion:no-preference){.pal button{transition:transform .12s}.pal button:active{transform:scale(.92)}}
 </style>
 </head>
@@ -82,6 +82,7 @@ summary{cursor:pointer;font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-seri
     <h2>1. 排出盤面</h2>
     <div class="pal" id="pal" role="toolbar" aria-label="氣泡種類"></div>
     <p class="hint">按住拖曳可以連續塗；按右鍵是消除。虛線框的是半透明氣泡。第 13 列（最上面較暗的那列）在編輯時一定會顯示。</p>
+    <p class="hint">盤面右上角的小框是 <b>Next</b>（上面一組）和 <b>Double Next</b>（右下較小的一組），選好顏色點虛線圓就能放。全部留空的話，嵌入的圖不會出現這個框。</p>
    </div>
    <div class="boardWrap">
     <div id="board" aria-label="盤面，點格子放氣泡"></div>
@@ -89,6 +90,7 @@ summary{cursor:pointer;font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-seri
      <button id="undo" type="button">↶ 復原</button>
      <button id="redo" type="button">↷ 重做</button>
      <button id="clearGhost" type="button">清除半透明</button>
+     <button id="clearNext" type="button">清除 Next</button>
      <button id="clearAll" type="button">全部清除</button>
     </div>
     <div class="msg" id="stat" role="status"></div>
@@ -140,7 +142,7 @@ summary{cursor:pointer;font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-seri
 {
 const $ = id => document.getElementById(id);
 const P = Puyo, C = P.CELL;
-const DOT = {1:"#e3262d",2:"#35b843",3:"#2f6fe0",4:"#f2c21c",5:"#9b45d1",6:"#c3cad2",7:"#fff3c4",8:"#ffb02e",9:"#6b7480",10:"#9aa3ad",11:"#8a5a2b"};
+const DOT = P.FLAT;
 const SPRITE = {6:[0,5],7:[0,6],8:[0,7],9:[0,8],10:[1,8],11:[2,8]};
 const TOOLS = [
  {id:"erase", label:"消除"},
@@ -197,15 +199,19 @@ $("pal").addEventListener("click", e => {
 });
 
 /* ---------- 盤面編輯 ---------- */
-const editOpts = () => Object.assign({}, opts, {row13: true});
+const editOpts = () => Object.assign({}, opts, {row13: true, editor: true});
 function drawBoard(){ $("board").innerHTML = P.render(field, editOpts()).markup; }
 
-function cellAt(e){
+// 回傳 {cell:[x,y]}、{slot:i}（Next 格）或 null
+function hitAt(e){
  const svg = $("board").firstElementChild; if (!svg) return null;
  const g = P.geometry(field, P.resolve(editOpts()));
  const rc = svg.getBoundingClientRect(), k = g.W / rc.width;
- const x = Math.floor(((e.clientX - rc.left) * k - g.b) / C), y = Math.floor(((e.clientY - rc.top) * k - g.b) / C) + g.skip;
- return x >= 0 && x < field.w && y >= 0 && y < g.rows ? [x,y] : null;
+ const sx = (e.clientX - rc.left) * k, sy = (e.clientY - rc.top) * k;
+ const i = g.slots.findIndex(([x,y,s]) => sx >= x - 2 && sx <= x + s + 2 && sy >= y - 2 && sy <= y + s + 2);
+ if (i >= 0) return {slot: i, key: "n" + i};
+ const x = Math.floor((sx - g.b) / C), y = Math.floor((sy - g.b) / C) + g.skip;
+ return x >= 0 && x < field.w && y >= 0 && y < g.rows ? {cell: [x,y], key: x + "," + y} : null;
 }
 function apply(x, y, t){
  const before = field.main[y][x] + "," + field.ghost[y][x];
@@ -214,32 +220,38 @@ function apply(x, y, t){
  else { field.main[y][x] = +t.slice(1); field.ghost[y][x] = 0; }
  return before !== field.main[y][x] + "," + field.ghost[y][x];
 }
-const snap = () => JSON.stringify({w:field.w,h:field.h,hr:field.hr,main:field.main,ghost:field.ghost});
+// Next 格只放 5 種顏色；半透明工具在這裡當成同色的實際氣泡
+function applySlot(i, t){
+ const v = t === "erase" ? 0 : +t.slice(1);
+ if (v > 5){ $("stat").textContent = "Next 只能放紅、綠、藍、黃、紫五種顏色。"; return false; }
+ if (field.next[i] === v) return false;
+ field.next[i] = v; return true;
+}
+function applyHit(h, t){ return h.slot !== undefined ? applySlot(h.slot, t) : apply(h.cell[0], h.cell[1], t); }
+const snap = () => JSON.stringify({w:field.w,h:field.h,hr:field.hr,main:field.main,ghost:field.ghost,next:field.next});
 function pushUndo(){ undo.push(snap()); if (undo.length > 200) undo.shift(); redo = []; }
-function restore(s){ field = JSON.parse(s); update(); }
+function restore(s){ field = JSON.parse(s); if (!field.next) field.next = [0,0,0,0]; update(); }
 
 let painting = null;
 $("board").addEventListener("contextmenu", e => e.preventDefault());
 $("board").addEventListener("pointerdown", e => {
- const c = cellAt(e); if (!c) return;
+ const h = hitAt(e); if (!h) return;
  e.preventDefault();
  $("board").setPointerCapture(e.pointerId);
  const t = e.button === 2 ? "erase" : tool;
- const s = snap();
- painting = {t, last: c.join(), changed: false, s};
- if (apply(c[0], c[1], t)){ painting.changed = true; drawBoard(); }
+ painting = {t, last: h, changed: false, s: snap()};
+ if (applyHit(h, t)){ painting.changed = true; drawBoard(); }
 });
 $("board").addEventListener("pointermove", e => {
  if (!painting) return;
- const c = cellAt(e); if (!c || c.join() === painting.last) return;
- // 滑太快時補上中間經過的格子
- const [x0,y0] = painting.last.split(",").map(Number), n = Math.max(Math.abs(c[0]-x0), Math.abs(c[1]-y0));
+ const h = hitAt(e); if (!h || h.key === painting.last.key) return;
  let changed = false;
- for (let i = 1; i <= n; i++){
-  const x = Math.round(x0 + (c[0]-x0) * i / n), y = Math.round(y0 + (c[1]-y0) * i / n);
-  if (apply(x, y, painting.t)) changed = true;
- }
- painting.last = c.join();
+ if (h.cell && painting.last.cell){
+  // 滑太快時補上中間經過的格子
+  const [x0,y0] = painting.last.cell, [x1,y1] = h.cell, n = Math.max(Math.abs(x1-x0), Math.abs(y1-y0));
+  for (let i = 1; i <= n; i++) if (apply(Math.round(x0 + (x1-x0) * i / n), Math.round(y0 + (y1-y0) * i / n), painting.t)) changed = true;
+ } else if (applyHit(h, painting.t)) changed = true;
+ painting.last = h;
  if (changed){ painting.changed = true; drawBoard(); }
 });
 function endPaint(){
@@ -252,7 +264,8 @@ $("board").addEventListener("pointercancel", endPaint);
 
 $("undo").addEventListener("click", () => { if (undo.length){ redo.push(snap()); restore(undo.pop()); } });
 $("redo").addEventListener("click", () => { if (redo.length){ undo.push(snap()); restore(redo.pop()); } });
-$("clearAll").addEventListener("click", () => { if (!P.count(field.main) && !P.count(field.ghost)) return; pushUndo(); field = P.makeField(field.w, field.h, field.hr); update(); });
+$("clearNext").addEventListener("click", () => { if (!P.hasNext(field)) return; pushUndo(); field.next = [0,0,0,0]; update(); });
+$("clearAll").addEventListener("click", () => { if (!P.count(field.main) && !P.count(field.ghost) && !P.hasNext(field)) return; pushUndo(); field = P.makeField(field.w, field.h, field.hr); update(); });
 $("clearGhost").addEventListener("click", () => { if (!P.count(field.ghost)) return; pushUndo(); field.ghost = field.ghost.map(r => r.map(() => 0)); update(); });
 document.addEventListener("keydown", e => {
  if (!(e.ctrlKey || e.metaKey) || e.target.matches("input,textarea")) return;
@@ -271,7 +284,8 @@ function previewUrl(){ return /^https?:$/.test(location.protocol) ? new URL("fie
 function update(){
  drawBoard();
  const nm = P.count(field.main), ng = P.count(field.ghost);
- $("stat").textContent = `${field.w}×${field.h} 盤面：氣泡 ${nm} 顆` + (ng ? `，半透明 ${ng} 顆` : "");
+ const nn = field.next.filter(Boolean).length;
+ $("stat").textContent = `${field.w}×${field.h} 盤面：氣泡 ${nm} 顆` + (ng ? `，半透明 ${ng} 顆` : "") + (nn ? `，Next ${nn} 顆` : "");
  $("undo").disabled = !undo.length; $("redo").disabled = !redo.length;
  const v = $("optSkin").value;
  $("customBox").hidden = v !== "custom";

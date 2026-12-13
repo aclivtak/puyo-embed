@@ -3,6 +3,8 @@
  * 網址參數（field.html）：之後只新增參數、不改舊參數的意思，舊網址永遠可用。
  *   chain   盤面（Puyo Nexus 舊格式字元，與 Wiki 碼相同；由右下往左上填）
  *   ghost   半透明氣泡（同樣格式，只用 1~5 色）
+ *   next    Next 與 Double Next，4 個數字：Next 上、Next 下、Double Next 上、Double Next 下
+ *           （0 空、1 紅、2 綠、3 藍、4 黃、5 紫；省略 = 不顯示預覽框）
  *   w, h    寬、高（預設 6、12）       hr  隱藏列數（預設 1）
  *   skin    Puyo Nexus 造型名稱（省略 = 網站預設）
  *   skinurl 自訂造型圖檔網址（排列同 Puyo Nexus：16×11 格）
@@ -21,13 +23,16 @@ const NAMES = ["空白","紅","綠","藍","黃","紫","干擾","得分","太陽"
 const SKIN_BASE = "https://puyonexus.com/chainsim/assets/images/puyo/32x32/";
 const SKINS = ["classic","puyo4","fever","shiki","aqua","beta","block","board","box","capsule","chalk","chalk2","clear","cube","cube2","degi","fever2","gyakko","human","moji","moji2","moro","msx","real","shiki2","sonic"];
 const ANIMATED = new Set(["chalk","chalk2"]);
-const COLORS = {1:["#ff8a8a","#e3262d","#9c1016"],2:["#9df08f","#35b843","#1b7425"],3:["#8fc0ff","#2f6fe0","#143f96"],4:["#fff1a0","#f2c21c","#a87c06"],5:["#e3a6ff","#9b45d1","#5f1d8c"]};
+// 純色（自繪簡易版與編輯器調色盤共用）
+const FLAT = {1:"#e3262d",2:"#35b843",3:"#2f6fe0",4:"#f2c21c",5:"#9b45d1",6:"#c3cad2",7:"#fff3c4",8:"#ffb02e",9:"#6b7480",10:"#9aa3ad",11:"#8a5a2b"};
 
 /* ---------- 盤面資料 ---------- */
+// next：[Next 上, Next 下, Double Next 上, Double Next 下]，0 = 空，1~5 = 顏色
 function makeField(w = 6, h = 12, hr = 1) {
   const rows = h + hr;
-  return { w, h, hr, main: Array.from({length: rows}, () => Array(w).fill(0)), ghost: Array.from({length: rows}, () => Array(w).fill(0)) };
+  return { w, h, hr, main: Array.from({length: rows}, () => Array(w).fill(0)), ghost: Array.from({length: rows}, () => Array(w).fill(0)), next: [0,0,0,0] };
 }
+const hasNext = f => !!(f.next && f.next.some(Boolean));
 function fillFromLegacy(grid, w, s, maxType) {
   let pos = s.length - 1;
   for (let y = grid.length - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) {
@@ -66,6 +71,7 @@ function fieldQuery(f, opts = {}) {
   if (f.w !== 6) q.set("w", f.w);
   if (f.h !== 12) q.set("h", f.h);
   if (f.hr !== 1) q.set("hr", f.hr);
+  if (hasNext(f)) q.set("next", f.next.join(""));
   if (opts.skinurl) q.set("skinurl", opts.skinurl);
   else if (opts.skin) q.set("skin", opts.skin);
   if (opts.frame === false) q.set("frame", "0");
@@ -82,6 +88,8 @@ function parseFieldQuery(search) {
   fillFromLegacy(f.main, f.w, chain, 11);
   fillFromLegacy(f.ghost, f.w, ghost, 5);
   for (let y = 0; y < f.main.length; y++) for (let x = 0; x < f.w; x++) if (f.main[y][x]) f.ghost[y][x] = 0;
+  const nx = q.get("next") || "";
+  if (/^[0-5]{1,4}$/.test(nx)) f.next = [...nx.padEnd(4, "0")].map(Number);
   const opts = { skin: null, skinurl: null };
   const sk = q.get("skin");
   if (sk && (SKINS.includes(sk) || sk === "own")) opts.skin = sk;
@@ -124,22 +132,54 @@ function parseAny(text) {
 function resolve(opts = {}) {
   const o = Object.assign({}, DEFAULTS);
   for (const k of ["frame", "row13", "link"]) if (opts[k] === false) o[k] = false;
+  o.editor = !!opts.editor;   // 編輯器：一定顯示 Next 框，空格畫虛線
   if (opts.skinurl) { o.skin = "custom"; o.src = opts.skinurl; }
   else { if (opts.skin) o.skin = opts.skin; o.src = o.skin === "own" ? null : SKIN_BASE + o.skin + ".png"; }
   return o;
 }
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
+/* 版面：盤面在左；有 Next 時，右上角多一個同樣木框的預覽框
+ * slots：Next 上、Next 下（32px），Double Next 上、下（24px，往右下錯開，像遊戲畫面） */
 function geometry(f, o) {
   const rows = f.h + f.hr, skip = o.row13 ? 0 : f.hr, b = o.frame ? B : 0;
-  return { rows, skip, b, W: f.w * C + b * 2, H: (rows - skip) * C + b * 2, at: (x, y) => [b + x * C, b + (y - skip) * C] };
+  const fw = f.w * C + b * 2, fh = (rows - skip) * C + b * 2;
+  const g = { rows, skip, b, fw, fh, W: fw, H: fh, at: (x, y) => [b + x * C, b + (y - skip) * C], panel: null, slots: [] };
+  if (o.editor || hasNext(f)) {
+    const iw = 56, ih = 132, px = fw + 4, ix = px + b, iy = b;
+    g.panel = { x: px, w: iw + b * 2, h: ih + b * 2, ix, iy, iw, ih };
+    g.slots = [[ix + 6, iy + 6, 32], [ix + 6, iy + 38, 32], [ix + 26, iy + 78, 24], [ix + 26, iy + 102, 24]];
+    g.W = px + g.panel.w; g.H = Math.max(fh, g.panel.h);
+  }
+  return g;
 }
 
+function woodBox(x, w, h) {
+  return `<rect x="${x+1.5}" y="1.5" width="${w-3}" height="${h-3}" rx="9" fill="#9a6534" stroke="#5a3615" stroke-width="3"/><rect x="${x+4}" y="4" width="${w-8}" height="${h-8}" rx="7" fill="none" stroke="#c99560" stroke-width="1.5"/>`;
+}
 function board(f, o, g) {
   let s = "";
-  if (o.frame) s += `<rect x="1.5" y="1.5" width="${g.W-3}" height="${g.H-3}" rx="9" fill="#9a6534" stroke="#5a3615" stroke-width="3"/><rect x="4" y="4" width="${g.W-8}" height="${g.H-8}" rx="7" fill="none" stroke="#c99560" stroke-width="1.5"/>`;
+  if (o.frame) s += woodBox(0, g.fw, g.fh);
   s += `<rect x="${g.b}" y="${g.b}" width="${f.w*C}" height="${(g.rows-g.skip)*C}" fill="#3e5236"/>`;
   if (o.row13 && f.hr) s += `<rect x="${g.b}" y="${g.b}" width="${f.w*C}" height="${f.hr*C}" fill="#2f3f29"/>`;
+  if (g.panel) {
+    const p = g.panel;
+    if (o.frame) s += woodBox(p.x, p.w, p.h);
+    s += `<rect x="${p.ix}" y="${p.iy}" width="${p.iw}" height="${p.ih}" fill="#3e5236"/>`;
+  }
+  return s;
+}
+
+/* Next 與 Double Next；編輯器裡空的格子畫虛線圓，提示可以點 */
+function nextCells(f, o, g) {
+  let s = "";
+  g.slots.forEach(([x, y, sz], i) => {
+    const p = f.next[i];
+    if (!p) { if (o.editor) s += `<circle cx="${x+sz/2}" cy="${y+sz/2}" r="${sz/2-3}" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="3 3"/>`; return; }
+    s += o.src
+      ? `<svg x="${x}" y="${y}" width="${sz}" height="${sz}" viewBox="0 ${(p-1)*C} 32 32"><use href="#s"/></svg>`
+      : `<circle cx="${x+sz/2}" cy="${y+sz/2}" r="${sz*14/32}" fill="${FLAT[p]}"/>`;
+  });
   return s;
 }
 
@@ -168,44 +208,21 @@ function render(f, opts) {
         const a = alpha * (y < f.hr ? 0.5 : 1), [px, py] = g.at(x, y);
         cells += `<svg x="${px}" y="${py}" width="32" height="32" viewBox="${sx*C} ${sy*C} 32 32"${a < 1 ? ` opacity="${+a.toFixed(3)}"` : ""}><use href="#s"/></svg>`;
       }
-    return { W: g.W, H: g.H, markup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g.W} ${g.H}"><defs><image id="s" href="${esc(o.src)}" width="512" height="352" preserveAspectRatio="none"/></defs>${board(f, o, g)}${cells}</svg>` };
+    return { W: g.W, H: g.H, markup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g.W} ${g.H}"><defs><image id="s" href="${esc(o.src)}" width="512" height="352" preserveAspectRatio="none"/></defs>${board(f, o, g)}${cells}${nextCells(f, o, g)}</svg>` };
   }
-  return { W: g.W, H: g.H, markup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g.W} ${g.H}">${ownDefs()}${board(f, o, g)}${layers.map(([grid, ref, a]) => `<g${a < 1 ? ` opacity="${a}"` : ""}>${ownCells(grid, ref, f, o, g)}</g>`).join("")}</svg>` };
+  return { W: g.W, H: g.H, markup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${g.W} ${g.H}">${board(f, o, g)}${layers.map(([grid, , a]) => `<g${a < 1 ? ` opacity="${a}"` : ""}>${ownCells(grid, f, g)}</g>`).join("")}${nextCells(f, o, g)}</svg>` };
 }
 
-/* 自繪簡易版（不用外部圖） */
-function ownDefs() {
-  let d = "<defs>";
-  for (const k of [1,2,3,4,5]) { const [l,m,dk] = COLORS[k]; d += `<radialGradient id="g${k}" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="${l}"/><stop offset=".55" stop-color="${m}"/><stop offset="1" stop-color="${dk}"/></radialGradient>`; }
-  d += `<radialGradient id="gn" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#cfd5dc"/><stop offset="1" stop-color="#7d8792"/></radialGradient>`;
-  d += `<symbol id="f" viewBox="0 0 32 32"><ellipse cx="11" cy="15.5" rx="3.6" ry="4.6" fill="#fff"/><ellipse cx="21" cy="15.5" rx="3.6" ry="4.6" fill="#fff"/><circle cx="11.8" cy="16.6" r="2" fill="#1b1b22"/><circle cx="20.2" cy="16.6" r="2" fill="#1b1b22"/><ellipse cx="10.5" cy="7.5" rx="4" ry="2" fill="#fff" opacity=".55"/></symbol></defs>`;
-  return d;
-}
-function ownCells(grid, ref, f, o, g) {
-  let link = "", body = "", face = "";
+/* 自繪簡易版：跟編輯器調色盤一樣的純色圓點（不畫眼睛、反光、漸層、相連） */
+function ownCells(grid, f, g) {
+  let s = "";
   for (let y = g.skip; y < g.rows; y++) for (let x = 0; x < f.w; x++) {
     const p = grid[y][x]; if (!p) continue;
-    const [px, py] = g.at(x, y), cx = px + 16, cy = py + 16, hid = y < f.hr ? ' opacity=".5"' : "";
-    if (p <= 5) {
-      body += `<circle cx="${cx}" cy="${cy}" r="14.6" fill="url(#g${p})"${hid}/>`;
-      face += `<use href="#f" x="${px}" y="${py}" width="32" height="32"${hid}/>`;
-      if (o.link && y >= f.hr) {
-        if (x+1 < f.w && ref[y][x+1] === p) link += `<rect x="${cx}" y="${cy-9}" width="32" height="18" fill="${COLORS[p][1]}"/>`;
-        if (y+1 < g.rows && ref[y+1][x] === p) link += `<rect x="${cx-9}" y="${cy}" width="18" height="32" fill="${COLORS[p][1]}"/>`;
-      }
-    } else if (p === 6 || p === 9) {
-      body += `<circle cx="${cx}" cy="${cy}" r="14" fill="${p === 9 ? "#6b7480" : "url(#gn)"}"${hid}/>`;
-      face += `<use href="#f" x="${px+4}" y="${py+5}" width="24" height="24"${hid}/>`;
-    } else if (p === 7) {
-      body += `<circle cx="${cx}" cy="${cy}" r="14" fill="#fffbe8" stroke="#e7b21a" stroke-width="2"${hid}/>`;
-    } else if (p === 8) {
-      body += `<circle cx="${cx}" cy="${cy}" r="14" fill="#ffb02e" stroke="#e25d00" stroke-width="2"${hid}/><circle cx="${cx}" cy="${cy}" r="6" fill="#fff3c4"${hid}/>`;
-    } else {
-      body += `<rect x="${px+2}" y="${py+2}" width="28" height="28" rx="5" fill="${p === 10 ? "#9aa3ad" : "#8a5a2b"}" stroke="${p === 10 ? "#5b636c" : "#4e2f12"}" stroke-width="2"${hid}/>`;
-    }
+    const [px, py] = g.at(x, y);
+    s += `<circle cx="${px+16}" cy="${py+16}" r="14" fill="${FLAT[p]}"${y < f.hr ? ' opacity=".5"' : ""}/>`;
   }
-  return link + body + face;
+  return s;
 }
 
-global.Puyo = { DEFAULTS, NAMES, SKINS, ANIMATED, SKIN_BASE, CELL: C, makeField, toLegacy, base36ToLegacy, merged, count, puyoNexusUrl, cleanUrl, fieldQuery, parseFieldQuery, parseAny, resolve, geometry, render };
+global.Puyo = { DEFAULTS, NAMES, FLAT, SKINS, ANIMATED, SKIN_BASE, CELL: C, makeField, hasNext, toLegacy, base36ToLegacy, merged, count, puyoNexusUrl, cleanUrl, fieldQuery, parseFieldQuery, parseAny, resolve, geometry, render };
 })(window);

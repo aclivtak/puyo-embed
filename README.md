@@ -6,7 +6,7 @@
 
 | 檔案 | 用途 |
 | --- | --- |
-| `index.html` | 編輯工具：點選氣泡種類，在盤面上點格子；複製嵌入用網址 |
+| `index.html` | 編輯工具：點選氣泡種類，在盤面上點格子（含半透明氣泡與 Next／Double Next）；複製嵌入用網址 |
 | `field.html` | 給 Wix 嵌入的頁面，依網址參數畫出盤面 |
 | `puyo.js` | 兩者共用的程式：網址格式、畫圖、網站預設樣式（`DEFAULTS`） |
 
@@ -22,6 +22,7 @@
 | --- | --- |
 | `chain` | 盤面，Puyo Nexus 舊格式（與 Wiki 碼相同），由右下往左上填 |
 | `ghost` | 半透明氣泡，同樣格式，只用 1~5 色 |
+| `next` | Next 與 Double Next，4 個數字：Next 上、Next 下、Double Next 上、Double Next 下（0 空、1 紅、2 綠、3 藍、4 黃、5 紫）；省略就不顯示右上角的預覽框 |
 | `w` `h` `hr` | 寬、高、隱藏列數（預設 6、12、1） |
 | `skin` | Puyo Nexus 造型名稱（省略 = 網站預設） |
 | `skinurl` | 自訂造型圖檔網址（排列同 Puyo Nexus：16×11 格） |
