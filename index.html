@@ -33,6 +33,8 @@ label{display:block;font-weight:600;margin:10px 0 6px}
 textarea,input[type=number],input[type=url],input[type=text],select{font:16px/1.4 system-ui,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 textarea,input[type=url],input[type=text]{width:100%;font-family:ui-monospace,Consolas,monospace}
 textarea{min-height:84px;resize:vertical}
+#optUrl{min-height:0;resize:none;overflow:hidden;word-break:break-all}
+code{overflow-wrap:anywhere}
 input[type=number]{width:100px}select{min-height:44px;width:min(100%,340px)}
 :is(textarea,input,select,button,a,summary):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
@@ -103,7 +105,7 @@ summary{cursor:pointer;font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-seri
     <select id="optSkin"></select>
     <div id="customBox" hidden>
      <label for="optUrl">圖檔網址</label>
-     <input type="url" id="optUrl" placeholder="https://puyonexus.com/chainsim/assets/images/puyo/32x32/aqua.png" spellcheck="false" autocomplete="off">
+     <textarea id="optUrl" rows="2" placeholder="https://puyonexus.com/chainsim/assets/images/puyo/32x32/aqua.png" spellcheck="false" autocomplete="off"></textarea>
      <p class="hint">排列方式要跟 Puyo Nexus 的造型圖一樣（橫 16 格、直 11 格，每格大小不限）。例如 Puyo Nexus 的 aqua 造型圖放在 <code>https://puyonexus.com/chainsim/assets/images/puyo/32x32/aqua.png</code>，其他造型只要把最後的 <code>aqua</code> 換成造型名稱。</p>
     </div>
     <p class="hint" id="skinFile"></p>
@@ -307,7 +309,11 @@ function update(){
 
 function onOpts(){ opts = readOpts(); drawPalette(); update(); }
 for (const id of ["optSkin","optFrame","optRow13","optLink"]) $(id).addEventListener("change", onOpts);
-$("optUrl").addEventListener("input", onOpts);
+// 圖檔網址欄：長網址自動換行並長高；不接受換行
+function fitUrlBox(){ const t = $("optUrl"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
+$("optUrl").addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+$("optUrl").addEventListener("input", () => { const t = $("optUrl"); if (/[\r\n]/.test(t.value)) t.value = t.value.replace(/[\r\n]+/g, ""); fitUrlBox(); onOpts(); });
+$("optSkin").addEventListener("change", () => requestAnimationFrame(fitUrlBox));
 $("optW").addEventListener("input", update);
 
 $("copy").addEventListener("click", async () => {
