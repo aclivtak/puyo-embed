@@ -103,8 +103,8 @@ summary{cursor:pointer;font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-seri
     <select id="optSkin"></select>
     <div id="customBox" hidden>
      <label for="optUrl">圖檔網址</label>
-     <input type="url" id="optUrl" placeholder="https://…/aqua.png" spellcheck="false" autocomplete="off">
-     <p class="hint">排列方式要跟 Puyo Nexus 的造型圖一樣（橫 16 格、直 11 格，每格大小不限）。</p>
+     <input type="url" id="optUrl" placeholder="https://puyonexus.com/chainsim/assets/images/puyo/32x32/aqua.png" spellcheck="false" autocomplete="off">
+     <p class="hint">排列方式要跟 Puyo Nexus 的造型圖一樣（橫 16 格、直 11 格，每格大小不限）。例如 Puyo Nexus 的 aqua 造型圖放在 <code>https://puyonexus.com/chainsim/assets/images/puyo/32x32/aqua.png</code>，其他造型只要把最後的 <code>aqua</code> 換成造型名稱。</p>
     </div>
     <p class="hint" id="skinFile"></p>
     <div class="row">
@@ -117,7 +117,7 @@ summary{cursor:pointer;font:800 19px/1.3 "M PLUS Rounded 1c",system-ui,sans-seri
     <h2>3. 複製網址，貼到 Wix</h2>
     <div class="out"><input type="text" id="url" readonly aria-label="嵌入用網址"><button id="copy" type="button" class="main">複製</button></div>
     <div class="msg" id="copied" role="status"></div>
-    <p class="hint" id="localNote" hidden>你現在開的是本機版本。上面的網址已經是 GitHub Pages 的正式網址，但要等最新版本推上 GitHub 之後才會生效；「預覽嵌入的樣子」則會用本機的檔案。</p>
+    <p class="hint" id="localNote" hidden>你現在開的是本機版本。上面的網址是 GitHub Pages 的正式網址，要等最新版本推上 GitHub 之後，貼到 Wix 才會看到新功能；「預覽嵌入的樣子」則會用本機的檔案，所以看到的是目前正在改的版本。</p>
     <label for="optW">在 Wix 上的寬度（px）</label>
     <div class="row"><input type="number" id="optW" min="60" max="600" step="5" value="160"><span>Wix 元件請設成 <span class="size" id="sz"></span></span></div>
     <div class="links"><a id="openField" target="_blank" rel="noopener">預覽嵌入的樣子 ↗</a><a id="openSim" target="_blank" rel="noopener">在 Puyo Nexus 開啟 ↗</a></div>
@@ -279,7 +279,8 @@ document.addEventListener("keydown", e => {
 const SITE = "https://aclivtak.github.io/puyo-embed/";
 const online = location.href.startsWith(SITE);
 function fieldUrl(){ return SITE + "field.html?" + P.fieldQuery(field, opts); }
-function previewUrl(){ return /^https?:$/.test(location.protocol) ? new URL("field.html?" + P.fieldQuery(field, opts), location.href).href : fieldUrl(); }
+// 預覽一律用「這份 index.html 旁邊」的 field.html（本機檔案、本機伺服器、GitHub Pages 都一樣），才會看到目前正在改的版本
+function previewUrl(){ return new URL("field.html?" + P.fieldQuery(field, opts), location.href).href; }
 
 function update(){
  drawBoard();
