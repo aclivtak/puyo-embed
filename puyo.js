@@ -15,7 +15,7 @@
 (function (global) {
 "use strict";
 
-const DEFAULTS = { skin: "aqua", frame: true, row13: true, link: true, ghostAlpha: 0.45 };
+const DEFAULTS = { skin: "puyo-style", frame: true, row13: true, link: true, ghostAlpha: 0.45 };
 
 const OLD = "0475681BCA32";          // 舊格式字元 → 種類索引
 const C = 32, B = 10;                // 格子大小、木框寬度
