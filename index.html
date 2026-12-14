@@ -161,6 +161,8 @@ let opts = {skin:null, skinurl:null};
 $("optSkin").innerHTML =
  `<option value="">網站預設（目前是 ${P.DEFAULTS.skin}）</option><optgroup label="Puyo Nexus 造型（依模擬器選單順序）">` +
  P.SKINS.map((id,i) => `<option value="${id}">${i+1}. ${id}${P.ANIMATED.has(id) ? "（動畫造型，只顯示第一格）" : ""}</option>`).join("") +
+ `</optgroup><optgroup label="本站自製造型">` +
+ P.LOCAL_SKINS.map(id => `<option value="${id}">${id}</option>`).join("") +
  `</optgroup><optgroup label="其他"><option value="custom">自訂圖檔網址…</option><option value="own">自繪簡易版（不用外部圖）</option></optgroup>`;
 
 function readOpts(){

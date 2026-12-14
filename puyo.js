@@ -23,6 +23,12 @@ const NAMES = ["空白","紅","綠","藍","黃","紫","干擾","得分","太陽"
 const SKIN_BASE = "https://puyonexus.com/chainsim/assets/images/puyo/32x32/";
 const SKINS = ["classic","puyo4","fever","shiki","aqua","beta","block","board","box","capsule","chalk","chalk2","clear","cube","cube2","degi","fever2","gyakko","human","moji","moji2","moro","msx","real","shiki2","sonic"];
 const ANIMATED = new Set(["chalk","chalk2"]);
+/* 放在本儲存庫裡的自製造型（檔名 = 造型名稱.png，跟 puyo.js 同資料夾） */
+const LOCAL_SKINS = ["puyo-style"];
+const LOCAL_BASE = (() => {
+  try { return new URL(".", document.currentScript.src).href; } catch (e) { return ""; }
+})();
+const skinSrc = id => (LOCAL_SKINS.includes(id) ? LOCAL_BASE : SKIN_BASE) + id + ".png";
 // 純色（自繪簡易版與編輯器調色盤共用）
 const FLAT = {1:"#e3262d",2:"#35b843",3:"#2f6fe0",4:"#f2c21c",5:"#9b45d1",6:"#c3cad2",7:"#fff3c4",8:"#ffb02e",9:"#6b7480",10:"#9aa3ad",11:"#8a5a2b"};
 
@@ -92,7 +98,7 @@ function parseFieldQuery(search) {
   if (/^[0-5]{1,4}$/.test(nx)) f.next = [...nx.padEnd(4, "0")].map(Number);
   const opts = { skin: null, skinurl: null };
   const sk = q.get("skin");
-  if (sk && (SKINS.includes(sk) || sk === "own")) opts.skin = sk;
+  if (sk && (SKINS.includes(sk) || LOCAL_SKINS.includes(sk) || sk === "own")) opts.skin = sk;
   if (q.get("skinurl")) opts.skinurl = cleanUrl(q.get("skinurl"));
   if (q.get("frame") === "0") opts.frame = false;
   if (q.get("row13") === "0") opts.row13 = false;
@@ -134,7 +140,7 @@ function resolve(opts = {}) {
   for (const k of ["frame", "row13", "link"]) if (opts[k] === false) o[k] = false;
   o.editor = !!opts.editor;   // 編輯器：一定顯示 Next 框，空格畫虛線
   if (opts.skinurl) { o.skin = "custom"; o.src = opts.skinurl; }
-  else { if (opts.skin) o.skin = opts.skin; o.src = o.skin === "own" ? null : SKIN_BASE + o.skin + ".png"; }
+  else { if (opts.skin) o.skin = opts.skin; o.src = o.skin === "own" ? null : skinSrc(o.skin); }
   return o;
 }
 const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -224,5 +230,5 @@ function ownCells(grid, f, g) {
   return s;
 }
 
-global.Puyo = { DEFAULTS, NAMES, FLAT, SKINS, ANIMATED, SKIN_BASE, CELL: C, makeField, hasNext, toLegacy, base36ToLegacy, merged, count, puyoNexusUrl, cleanUrl, fieldQuery, parseFieldQuery, parseAny, resolve, geometry, render };
+global.Puyo = { DEFAULTS, NAMES, FLAT, SKINS, LOCAL_SKINS, ANIMATED, SKIN_BASE, CELL: C, makeField, hasNext, toLegacy, base36ToLegacy, merged, count, puyoNexusUrl, cleanUrl, fieldQuery, parseFieldQuery, parseAny, resolve, geometry, render };
 })(window);

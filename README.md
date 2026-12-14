@@ -12,6 +12,8 @@
 
 ## 改樣式
 
+自製造型：把圖檔放在這個資料夾（例如 `puyo-style.png`），並把名稱加進 `puyo.js` 的 `LOCAL_SKINS`。之後用同檔名覆蓋圖檔，所有用這個造型的嵌入圖都會一起換新（排列要維持 16×11 格）。
+
 修改 `puyo.js` 裡的 `DEFAULTS`（例如預設造型 `skin`），所有沒有特別指定造型的嵌入圖都會一起更新。
 
 ## 網址參數（field.html）
@@ -24,7 +26,7 @@
 | `ghost` | 半透明氣泡，同樣格式，只用 1~5 色 |
 | `next` | Next 與 Double Next，4 個數字：Next 上、Next 下、Double Next 上、Double Next 下（0 空、1 紅、2 綠、3 藍、4 黃、5 紫）；省略就不顯示右上角的預覽框 |
 | `w` `h` `hr` | 寬、高、隱藏列數（預設 6、12、1） |
-| `skin` | Puyo Nexus 造型名稱（省略 = 網站預設） |
+| `skin` | Puyo Nexus 造型名稱，或本站自製造型 `puyo-style`（省略 = 網站預設） |
 | `skinurl` | 自訂造型圖檔網址（排列同 Puyo Nexus：16×11 格） |
 | `frame=0` `row13=0` `link=0` | 不畫木框／第 13 列／相連 |
 
